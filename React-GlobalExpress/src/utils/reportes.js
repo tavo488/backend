@@ -35,7 +35,7 @@ export const fechaCorta = (iso) => {
   return `${d}/${m}/${a}`;
 };
 
-const mesDe = (iso) => iso.slice(0, 7); 
+const mesDe = (iso) => iso.slice(0, 7);
 
 const etiquetaMes = (ym) => {
   const [a, m] = ym.split('-');
@@ -114,7 +114,10 @@ export const filtrarPorPeriodo = (ventas, desde, hasta) =>
     return dia >= desde && dia <= hasta;
   });
 
-const pagadas = (ventas) => ventas.filter((v) => v.estado === 'Pagado');
+// Solo cuenta como "pagada" una venta cuyo estado sea exactamente Pagado; cualquier otro estado queda fuera.
+const normalizarEstado = (estado) => String(estado ?? '').trim().toLowerCase();
+const pagadas = (ventas) => ventas.filter((v) => normalizarEstado(v.estado) === 'pagado');
+const canceladasDe = (ventas) => ventas.filter((v) => normalizarEstado(v.estado) === 'cancelado');
 const suma = (ventas) => ventas.reduce((acc, v) => acc + Number(v.total), 0);
 
 // Totales por mes: { '2026-07': { total, transacciones } } solo con ventas pagadas
@@ -132,7 +135,7 @@ const totalesPorMes = (ventas) => {
 // Tarjetas: ingresos, máximo, mínimo, promedio, canceladas 
 export function calcularKpis(ventasPeriodo) {
   const ok = pagadas(ventasPeriodo);
-  const canceladas = ventasPeriodo.filter((v) => v.estado === 'Cancelado');
+  const canceladas = canceladasDe(ventasPeriodo);
   const ingresos = suma(ok);
 
   let maxima = null;
@@ -280,6 +283,7 @@ export function generarReporte(idIndicador, ventasPeriodo, todasLasVentas, desde
 
   if (idIndicador === 2) {
     // % Participación del producto = unidades vendidas del producto en el mes / total de unidades vendidas en el mes x 100
+    // Solo se cuentan las unidades de ventas PAGADAS; las unidades de ventas canceladas no se suman.
     const porMesProducto = {};
     pagadas(ventasPeriodo).forEach((v) => {
       const ym = mesDe(v.fecha);
@@ -314,9 +318,20 @@ export function generarReporte(idIndicador, ventasPeriodo, todasLasVentas, desde
         );
     });
 
+    // Aviso al pie: cuántas ventas canceladas (y unidades) se dejaron fuera del cálculo
+    const excluidas = canceladasDe(ventasPeriodo);
+    const unidadesExcluidas = excluidas.reduce(
+      (acc, v) => acc + (v.detalles || []).reduce((suma2, d) => suma2 + Number(d.cantidad), 0),
+      0
+    );
+    const pie = excluidas.length
+      ? `Solo se cuentan las ventas pagadas. No se incluyeron ${excluidas.length} ${excluidas.length === 1 ? 'venta cancelada' : 'ventas canceladas'} (${unidadesExcluidas} ${unidadesExcluidas === 1 ? 'unidad' : 'unidades'}).`
+      : 'Solo se cuentan las unidades de las ventas pagadas; las ventas canceladas no se incluyen.';
+
     return {
       hayMesParcial,
       nota: NOTA_PARCIAL,
+      pie,
       columnas: ['Mes', 'ID', 'Producto', 'Marca', 'Unidades Vendidas', 'Total Unidades del Mes', 'Participación (%)'],
       filas,
     };
@@ -381,7 +396,7 @@ export function generarReporte(idIndicador, ventasPeriodo, todasLasVentas, desde
 
   if (idIndicador === 7) {
     // Eliminación lógica: ventas CANCELADAS del período, con el conteo de cuántas se cancelaron
-    const lista = ordenCronologico(ventasPeriodo.filter((v) => v.estado === 'Cancelado'));
+    const lista = ordenCronologico(canceladasDe(ventasPeriodo));
     const cantidad = lista.length;
     const periodo = `del ${fechaCorta(desde)} al ${fechaCorta(hasta)}`;
     const frase =
@@ -429,8 +444,8 @@ export function generarReporte(idIndicador, ventasPeriodo, todasLasVentas, desde
     const filas = meses.map((ym) => {
       const primeroMes = `${ym}-01`;
       const ultimoMes = `${ym}-${dosDigitos(diasDelMes(ym))}`;
-      const ini = desde > primeroMes ? desde : primeroMes; 
-      const fin = hasta < ultimoMes ? hasta : ultimoMes; 
+      const ini = desde > primeroMes ? desde : primeroMes;
+      const fin = hasta < ultimoMes ? hasta : ultimoMes;
 
       const actual = suma(filtrarPorPeriodo(pagadasTodas, ini, fin));
 
