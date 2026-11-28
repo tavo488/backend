@@ -35,7 +35,7 @@ export const fechaCorta = (iso) => {
   return `${d}/${m}/${a}`;
 };
 
-const mesDe = (iso) => iso.slice(0, 7);
+const mesDe = (iso) => iso.slice(0, 7); 
 
 const etiquetaMes = (ym) => {
   const [a, m] = ym.split('-');
@@ -303,8 +303,9 @@ export function generarReporte(idIndicador, ventasPeriodo, todasLasVentas, desde
       const mes = porMesProducto[ym];
       if (!mes) return;
       Object.values(mes.productos)
+        // Se listan TODOS los productos vendidos en el mes (sin límite) para que sus unidades sumen
+        // exactamente el "Total Unidades del Mes" y los porcentajes sumen 100 %.
         .sort((a, b) => b.unidades - a.unidades || a.codigo.localeCompare(b.codigo, undefined, { numeric: true }))
-        .slice(0, 10)
         .forEach((p) =>
           filas.push([
             etiqueta(ym),
@@ -444,8 +445,8 @@ export function generarReporte(idIndicador, ventasPeriodo, todasLasVentas, desde
     const filas = meses.map((ym) => {
       const primeroMes = `${ym}-01`;
       const ultimoMes = `${ym}-${dosDigitos(diasDelMes(ym))}`;
-      const ini = desde > primeroMes ? desde : primeroMes;
-      const fin = hasta < ultimoMes ? hasta : ultimoMes;
+      const ini = desde > primeroMes ? desde : primeroMes; 
+      const fin = hasta < ultimoMes ? hasta : ultimoMes; 
 
       const actual = suma(filtrarPorPeriodo(pagadasTodas, ini, fin));
 
